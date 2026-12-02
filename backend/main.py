@@ -54,12 +54,8 @@ async def download(body: DownloadRequest, x_api_secret: str = Header(default="")
     async with lock:
         tmp = tempfile.mkdtemp(prefix="spotdl_")
         try:
-            cmd = [
-                "spotdl", "download", url,
-                "--format", "mp3",
-                "--bitrate", "192k",
-                "--output", f"{tmp}/{{artists}} - {{title}}.{{output-ext}}",
-            ]
+            # spotdl saves mp3 into the current directory (tmp) by default.
+            cmd = ["spotdl", "download", url]
             # Optional: your own Spotify app credentials avoid shared rate limits.
             if os.environ.get("SPOTIFY_CLIENT_ID") and os.environ.get("SPOTIFY_CLIENT_SECRET"):
                 cmd += ["--client-id", os.environ["SPOTIFY_CLIENT_ID"],
@@ -79,7 +75,7 @@ async def download(body: DownloadRequest, x_api_secret: str = Header(default="")
                 await proc.wait()
                 raise HTTPException(504, "Download timed out.")
 
-            files = sorted(Path(tmp).glob("*.mp3"))
+            files = sorted(Path(tmp).rglob("*.mp3"))
             if proc.returncode != 0 or not files:
                 tail = out.decode(errors="ignore")[-300:].strip()
                 raise HTTPException(502, f"spotdl failed: {tail}")
